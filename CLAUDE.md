@@ -1,0 +1,44 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+A MERN-stack DALL-E image-generation app. Users describe an image, generate it via the OpenAI API, then optionally share it to a public community showcase. It is a two-package monorepo with no shared root `package.json` — `client/` and `server/` are installed and run independently.
+
+## Commands
+
+Run these from within each package directory.
+
+**Server** (`server/`):
+- `npm start` — runs `nodemon index`, serving the API on **hardcoded port 8080** (`index.js`). There is no test or lint setup.
+
+**Client** (`client/`):
+- `npm run dev` — Vite dev server
+- `npm run build` — production build to `client/dist/`
+- `npm run preview` — preview the production build
+
+## Architecture
+
+Three-hop data flow for image generation, split across two deployed services:
+
+1. **Generate** — `CreatePost.jsx` POSTs `{ prompt }` to `/api/v1/dalle`. The server calls the OpenAI image API (`openai@3.x`, the legacy `Configuration`/`OpenAIApi` interface) and returns the image as a base64 string (`response_format: 'b64_json'`). The image lives only in client state at this point.
+2. **Share** — `handleSubmit` POSTs `{ name, prompt, photo }` (photo = the base64 data URI) to `/api/v1/post`. The server uploads the base64 to **Cloudinary**, then persists the returned Cloudinary URL (not the base64) to MongoDB via the `Post` model. So MongoDB only ever stores image *URLs*.
+3. **Showcase** — `Home.jsx` GETs `/api/v1/post` for all posts and renders them as `Card`s. Search is client-side only (filters the already-fetched array by name/prompt with a 500ms debounce).
+
+### Key conventions
+
+- **API base URLs are hardcoded** to the production deployment (`https://image-generated-ai.vercel.app`) in `Home.jsx` and `CreatePost.jsx` — there is no API env var or proxy. To test against a local server you must edit these URLs by hand. Watch for this when changing the API host.
+- **Routes**: `server/index.js` mounts `postRoutes` at `/api/v1/post` and `dalleRoutes` at `/api/v1/dalle`. Each route file is self-contained and configures its own external SDK (OpenAI in `dalleRoutes.js`, Cloudinary in `postRoutes.js`).
+- **ESM throughout** — both packages use `"type": "module"`; import paths in the server include the `.js` extension.
+- **Client barrel exports** — `page/`, `components/`, `assets/`, `constants/` each export through an `index.js`; import from the directory, not the individual file.
+- Styling is **Tailwind** (config in `tailwind.config.cjs`); colors and sizes are largely inline arbitrary values (e.g. `text-[#6469ff]`).
+
+### Deployment
+
+- **Server → Vercel** as a serverless function. `server/vercel.json` routes all requests to `index.js`. Note the app calls `app.listen(8080)` unconditionally, which is ignored under Vercel's serverless runtime.
+- **Client → Firebase Hosting**. `client/firebase.json` serves `client/dist/` as an SPA (all routes rewritten to `index.html`). Build with `npm run build` before `firebase deploy`.
+
+## Required environment variables (`server/.env`)
+
+`MONGODB_URL`, `OPENAI_API_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
