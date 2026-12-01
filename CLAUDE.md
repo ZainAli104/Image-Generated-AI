@@ -11,7 +11,8 @@ A MERN-stack DALL-E image-generation app. Users describe an image, generate it v
 Run these from within each package directory.
 
 **Server** (`server/`):
-- `npm start` — runs `nodemon index`, serving the API on **hardcoded port 8080** (`index.js`). There is no test or lint setup.
+- `npm start` — runs `nodemon index`, serving the API on **hardcoded port 8080** (`index.js`).
+- `npm test` — `node --test` integration tests in `server/test/`. They run the real Express app (`app.js`) and Mongoose against an in-memory MongoDB (`mongodb-memory-server`), with OpenAI faked via `OPENAI_BASE_URL` and `cloudinary.uploader.upload` stubbed. No `.env` or network needed. There is no lint setup.
 
 **Client** (`client/`):
 - `npm run dev` — Vite dev server
@@ -22,17 +23,24 @@ Run these from within each package directory.
 
 Three-hop data flow for image generation, split across two deployed services:
 
-1. **Generate** — `CreatePost.jsx` POSTs `{ prompt }` to `/api/v1/dalle`. The server calls the OpenAI image API (`openai@3.x`, the legacy `Configuration`/`OpenAIApi` interface) and returns the image as a base64 string (`response_format: 'b64_json'`). The image lives only in client state at this point.
+1. **Generate** — `CreatePost.jsx` POSTs `{ prompt }` to `/api/v1/dalle`. The server calls the OpenAI image API (`openai` v6 SDK, `images.generate` with `dall-e-3`, client created lazily on first request) and returns the image as a base64 string (`response_format: 'b64_json'`). The image lives only in client state at this point.
 2. **Share** — `handleSubmit` POSTs `{ name, prompt, photo }` (photo = the base64 data URI) to `/api/v1/post`. The server uploads the base64 to **Cloudinary**, then persists the returned Cloudinary URL (not the base64) to MongoDB via the `Post` model. So MongoDB only ever stores image *URLs*.
 3. **Showcase** — `Home.jsx` GETs `/api/v1/post` for all posts and renders them as `Card`s. Search is client-side only (filters the already-fetched array by name/prompt with a 500ms debounce).
 
 ### Key conventions
 
 - **API base URLs are hardcoded** to the production deployment (`https://image-generated-ai.vercel.app`) in `Home.jsx` and `CreatePost.jsx` — there is no API env var or proxy. To test against a local server you must edit these URLs by hand. Watch for this when changing the API host.
-- **Routes**: `server/index.js` mounts `postRoutes` at `/api/v1/post` and `dalleRoutes` at `/api/v1/dalle`. Each route file is self-contained and configures its own external SDK (OpenAI in `dalleRoutes.js`, Cloudinary in `postRoutes.js`).
+- **Server entry split**: `server/app.js` builds and exports the Express app (middleware + routes, no side effects); `server/index.js` connects MongoDB and calls `listen`. Tests import `app.js` only.
+- **Routes**: `server/app.js` mounts `postRoutes` at `/api/v1/post` and `dalleRoutes` at `/api/v1/dalle`. Each route file is self-contained and configures its own external SDK (OpenAI in `dalleRoutes.js`, Cloudinary in `postRoutes.js`).
 - **ESM throughout** — both packages use `"type": "module"`; import paths in the server include the `.js` extension.
 - **Client barrel exports** — `page/`, `components/`, `assets/`, `constants/` each export through an `index.js`; import from the directory, not the individual file.
 - Styling is **Tailwind** (config in `tailwind.config.cjs`); colors and sizes are largely inline arbitrary values (e.g. `text-[#6469ff]`).
+
+### Dependency security
+
+- `.github/workflows/ci.yml` runs `npm audit --audit-level=moderate` plus the client build and server tests on push to `main`, on PRs, and weekly (to catch newly published advisories).
+- `.github/dependabot.yml` opens weekly grouped minor/patch PRs for `client/` and `server/`.
+- `server/package.json` has an `overrides` entry forcing `minimatch@^11` under `nodemon` (nodemon pins a vulnerable `^10`). Remove it once nodemon depends on a patched minimatch.
 
 ### Deployment
 
