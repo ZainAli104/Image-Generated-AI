@@ -4,6 +4,9 @@
   "description": "",
   "type": "module",
   "main": "index.js",
+  "engines": {
+    "node": "26.x"
+  },
   "scripts": {
     "start": "nodemon index",
     "test": "node --test"
@@ -12,15 +15,15 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "cloudinary": "^2.10.0",
+    "cloudinary": "^2.12.0",
     "cors": "^2.8.6",
-    "dotenv": "^17.4.2",
+    "dotenv": "^18.0.10",
     "express": "^5.3.0",
-    "mongoose": "^9.13.1",
-    "openai": "^6.45.0"
+    "mongoose": "^9.13.6",
+    "openai": "^7.80.0"
   },
   "devDependencies": {
-    "mongodb-memory-server": "^11.4.0",
+    "mongodb-memory-server": "^12.1.0",
     "nodemon": "^3.1.14"
   },
   "overrides": {

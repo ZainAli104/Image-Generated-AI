@@ -39,12 +39,12 @@ Three-hop data flow for image generation, split across two deployed services:
 ### Dependency security
 
 - `.github/workflows/ci.yml` runs `npm audit --audit-level=moderate` plus the client build and server tests on push to `main`, on PRs, and weekly (to catch newly published advisories).
-- `.github/dependabot.yml` opens weekly grouped minor/patch PRs for `client/` and `server/`.
+- `.github/dependabot.yml` opens monthly grouped minor/patch PRs for `client/` and `server/` (security updates still arrive immediately). Tailwind major bumps are ignored until the client is migrated to v4 by hand.
 - `server/package.json` has an `overrides` entry forcing `minimatch@^11` under `nodemon` (nodemon pins a vulnerable `^10`). Remove it once nodemon depends on a patched minimatch.
 
 ### Deployment
 
-- **Server → Vercel** as a serverless function. `server/vercel.json` routes all requests to `index.js`. Note the app calls `app.listen(8080)` unconditionally, which is ignored under Vercel's serverless runtime.
+- **Server → Vercel** as a serverless function. `server/vercel.json` routes all requests to `index.js`. Note the app calls `app.listen(8080)` unconditionally, which is ignored under Vercel's serverless runtime. The Node version is pinned by `engines.node` in `server/package.json` (overrides the Vercel dashboard setting; keep it a version Vercel supports and in step with `node-version` in CI). `ignoreCommand` in `vercel.json` skips Vercel builds for commits that don't touch `server/`.
 - **Client → Firebase Hosting**. `client/firebase.json` serves `client/dist/` as an SPA (all routes rewritten to `index.html`). Build with `npm run build` before `firebase deploy`.
 
 ## Required environment variables (`server/.env`)
